@@ -30,13 +30,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        working-directory: build_src/PrivacyDisplayApp
-        run: gradle assembleDebug --no-daemon
+      - name: Decode Release Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: RELEASE_KEYSTORE_BASE64 secret is missing in GitHub Secrets!"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > "$RUNNER_TEMP/privacy-release.jks"
+          echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/privacy-release.jks" >> "$GITHUB_ENV"
 
-      - name: Upload APK Artifact
+      - name: Build Signed Release APK
+        working-directory: build_src/PrivacyDisplayApp
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PrivacyDisplay-debug-apk
-          path: build_src/PrivacyDisplayApp/app/build/outputs/apk/debug/app-debug.apk
+          name: PrivacyDisplay-release-apk
+          path: build_src/PrivacyDisplayApp/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
